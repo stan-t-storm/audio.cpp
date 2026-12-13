@@ -1,0 +1,45 @@
+name: Build Windows x64 Vulkan
+
+on:
+  workflow_dispatch: # Allows you to trigger the build manually
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Vulkan SDK
+        uses: humbletim/setup-vulkan-sdk@v1.2.0
+        with:
+          vulkan-version: latest
+          vulkan-use-cache: true
+
+      - name: Setup MSVC Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build audio.cpp (Windows Vulkan Release)
+        shell: pwsh
+        run: |
+          .\scripts\build_windows.ps1 `
+            -Preset windows-vulkan-release `
+            -Target audiocpp_cli `
+            -Target audiocpp_server `
+            -NativeModelManager `
+            -DeploymentBuild
+
+      - name: Package binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Copy-Item -Path "build\windows-vulkan-release\bin\*" -Destination "dist\" -Recurse
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiocpp-windows-x64-vulkan
+          path: dist/
