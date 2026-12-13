@@ -1,0 +1,58 @@
+name: Build Windows x64 CUDA 12.4 (GTX 1080)
+
+on:
+  workflow_dispatch: # Allows you to trigger the build manually
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install NVIDIA CUDA 12.4 Toolkit
+        uses: Jimver/cuda-toolkit@v0.2.19
+        with:
+          cuda: '12.4.1'
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "cufft", "cufft_dev", "curand", "curand_dev", "nvrtc", "nvrtc_dev"]'
+
+      - name: Setup MSVC 2022 Developer Command Prompt
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build audio.cpp (Windows CUDA Release - Portable CPU + GTX 1080)
+        shell: pwsh
+        run: |
+          .\scripts\build_windows.ps1 `
+            -Preset windows-cuda-release `
+            -CudaArch "61" `
+            -NativeCpu OFF `
+            -Target audiocpp_cli `
+            -NativeModelManager `
+            -DeploymentBuild
+
+          .\scripts\build_windows.ps1 `
+            -Preset windows-cuda-release `
+            -CudaArch "61" `
+            -NativeCpu OFF `
+            -Target audiocpp_server `
+            -NativeModelManager `
+            -DeploymentBuild
+
+      - name: Package binaries and CUDA runtime DLLs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Copy-Item -Path "build\windows-cuda-release\bin\*" -Destination "dist\" -Recurse
+          Copy-Item -Path "$env:CUDA_PATH\bin\cudart64_12.dll" -Destination "dist\" -ErrorAction SilentlyContinue
+          Copy-Item -Path "$env:CUDA_PATH\bin\cublas64_12.dll" -Destination "dist\" -ErrorAction SilentlyContinue
+          Copy-Item -Path "$env:CUDA_PATH\bin\cublasLt64_12.dll" -Destination "dist\" -ErrorAction SilentlyContinue
+          Copy-Item -Path "$env:CUDA_PATH\bin\cufft64_11.dll" -Destination "dist\" -ErrorAction SilentlyContinue
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: audiocpp-windows-x64-cuda124-gtx1080
+          path: dist/
